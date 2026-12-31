@@ -1,0 +1,6 @@
+{
+  "name": "newyear",
+  "private": true,
+  "description": "A New Year flower garden for Riddhi",
+  "scripts": { "start": "npx --yes serve -l 5174 ." }
+}
