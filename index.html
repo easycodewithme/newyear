@@ -20,6 +20,10 @@
   #replay { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 3; min-height: 44px; padding: 0 20px; font: 500 18px 'Cormorant Garamond', Georgia, serif; color: #ffd9e8; background: rgba(27,15,31,.75); border: 1px solid #7a3f6c; border-radius: 22px; cursor: pointer; }
   #replay:hover { background: #3a1d3b; } #replay:focus-visible { outline: 2px solid #ffd9e8; outline-offset: 3px; }
   #credit { position: fixed; right: 12px; top: 10px; z-index: 2; color: #f3dcea; font-size: 13px; opacity: .55; text-decoration: none; }
+  #music { position: fixed; left: 12px; top: 10px; z-index: 3; min-width: 44px; min-height: 44px; padding: 0 14px; font: 500 16px 'Cormorant Garamond', Georgia, serif; color: #ffd9e8; background: rgba(27,15,31,.75); border: 1px solid #7a3f6c; border-radius: 22px; cursor: pointer; }
+  #music:hover { background: #3a1d3b; } #music:focus-visible { outline: 2px solid #ffd9e8; outline-offset: 3px; }
+  #music-hint { position: fixed; left: 12px; top: 60px; z-index: 3; margin: 0; color: #ffd9e8; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity .4s ease; text-shadow: 0 0 12px #02030a; }
+  #music-hint.on { opacity: .85; }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head>
@@ -27,6 +31,9 @@
 <p id="intro" class="words">For Riddhi Pradhan</p>
 <div id="wish" class="words"><h1>Happy New Year, Riddhi</h1><p>May 2027 bloom for you, one flower at a time.</p></div>
 <button id="replay">Play again</button>
+<button id="music" type="button" aria-pressed="true" aria-label="Mute background song">Song on</button>
+<p id="music-hint">Tap anywhere for music</p>
+<audio id="bgm" src="golden-brown-loop.mp3" loop preload="auto"></audio>
 <a id="credit" href="https://github.com/Argupta99/creative-code-reels">original by @arpita_techai</a>
 <script type="module">
 // A New Year garden for Riddhi Pradhan, remixed from "Floating flower garden" by @arpita_techai
@@ -51,6 +58,7 @@ const PHOTO = 'riddhi.jpg';
 const PETALS_ACROSS = 150;            // petals across the portrait (more = sharper)
 const PIC_H = 6, PIC_Y = 4.8;         // portrait height and centre
 const BLOOM_TIME = 5;                 // seconds for the flowers to become the portrait
+const SONG_VOLUME = 0.48;             // background song loudness, 0 to 1
 
 // ---------------------------------------------------------------- scene
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -235,9 +243,55 @@ const fire = (() => {
   m.frustumCulled = false; scene.add(m); return m;
 })();
 
+// ---------------------------------------------------------------- background song
+const bgm = document.getElementById('bgm');
+const musicBtn = document.getElementById('music');
+const musicHint = document.getElementById('music-hint');
+let musicWanted = true;
+bgm.volume = 0;
+function paintMusic() {
+  musicBtn.textContent = musicWanted ? 'Song on' : 'Song off';
+  musicBtn.setAttribute('aria-pressed', String(musicWanted));
+  musicBtn.setAttribute('aria-label', musicWanted ? 'Mute background song' : 'Play background song');
+}
+function fadeSong(to, ms = 1400) {
+  const from = bgm.volume, t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / ms);
+    bgm.volume = from + (to - from) * k;
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+async function startSong(restart = false) {
+  if (!musicWanted) return;
+  if (restart) bgm.currentTime = 0;
+  try {
+    await bgm.play();
+    musicHint.classList.remove('on');
+    fadeSong(SONG_VOLUME);
+  } catch {
+    musicHint.classList.add('on');
+  }
+}
+function unlockSong(e) {
+  if (e.target === musicBtn) return;
+  if (musicWanted && bgm.paused) startSong();
+}
+musicBtn.onclick = (e) => {
+  e.stopPropagation();
+  musicWanted = !musicWanted;
+  paintMusic();
+  if (musicWanted) startSong();
+  else { fadeSong(0, 400); setTimeout(() => { if (!musicWanted) bgm.pause(); }, 420); musicHint.classList.remove('on'); }
+};
+addEventListener('pointerdown', unlockSong);
+addEventListener('keydown', unlockSong);
+paintMusic();
+
 // ---------------------------------------------------------------- camera: spiral down from the sky
 let start = Infinity;                 // the film starts once the photo is ready
-const play = () => { start = performance.now(); controls.enabled = false; };
+const play = () => { start = performance.now(); controls.enabled = false; startSong(true); };
 document.getElementById('replay').onclick = play;
 {
   const img = new Image(); img.onload = () => { buildPicture(img); play(); }; img.onerror = play; img.src = PHOTO;
